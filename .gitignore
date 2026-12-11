@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+.env
+.env.*
+config.py
+user_uploads/
+static/reels/
+static/songs/
+static/*.jpg
+sample_images/
+*.mp4
+*.zip
+done.txt
+ffmpeg_command.txt
+sample_input_ffmpeg.txt

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Gallery - AI Reel Generator{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gallery.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="container gallery-container">
+    <h1 class="gallery-title">Reel Gallery</h1>
+    {% if failed %}
+        <p class="alert alert-danger" role="alert">Reel generation failed. Check the worker logs for details.</p>
+    {% elif pending %}
+        <p class="alert alert-info" role="status">Your reel is queued. Refresh this page to check its status.</p>
+    {% elif not reels %}
+        <p>No reels yet. <a href="{{ url_for('create') }}">Create a reel</a> to get started.</p>
+    {% endif %}
+    <div class="gallery-grid">
+        {% for reel in reels %}
+            <div>
+                <video src="{{ url_for('static', filename='reels/' ~ reel) }}" controls preload="metadata"></video>
+                <a href="{{ url_for('static', filename='reels/' ~ reel) }}" download>Download MP4</a>
+            </div>
+        {% endfor %}
+
+    </div>
+</div>
+{% endblock %}
