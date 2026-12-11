@@ -22,7 +22,7 @@ def render_reel(frames, audio, output):
     if not math.isfinite(duration) or duration <= 0:
         raise ValueError("Narration must have a positive duration")
 
-    seconds_per_image = math.ceil(duration * 25 / len(frames)) / 25
+    seconds_per_image = max(1.0, math.ceil(duration * 25 / len(frames)) / 25)
     manifest = audio.parent / "frames.ffconcat"
     lines = ["ffconcat version 1.0"]
     for frame in frames:
@@ -34,7 +34,8 @@ def render_reel(frames, audio, output):
          "-f", "concat", "-safe", "1", "-i", str(manifest), "-i", str(audio),
          "-map", "0:v:0", "-map", "1:a:0", "-r", "30", "-c:v", "libx264",
          "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac",
-         "-movflags", "+faststart", "-shortest", str(output)],
+         "-af", "apad", "-t", f"{seconds_per_image * len(frames):.2f}",
+         "-movflags", "+faststart", str(output)],
         check=True, timeout=300,
     )
 
@@ -53,8 +54,8 @@ def process_jobs():
                 work = Path(work)
                 for frame in frames:
                     os.link(frame, work / frame.name)
-                audio = work / "audio.mp3"
-                text_to_speech_file((job / "desc.txt").read_text(encoding="utf-8"), audio)
+                narration = (job / "desc.txt").read_text(encoding="utf-8")
+                audio = text_to_speech_file(narration, work)
                 temporary_output = work / "reel.mp4"
                 render_reel(sorted(work.glob("frame-*.png")), audio, temporary_output)
                 temporary_output.replace(output)
@@ -69,12 +70,15 @@ def process_jobs():
 
 
 def main():
-    if not os.environ.get("ELEVENLABS_API_KEY", "").strip():
-        raise SystemExit("Set ELEVENLABS_API_KEY before starting the worker.")
     if not all(shutil.which(binary) for binary in ("ffmpeg", "ffprobe")):
         raise SystemExit("Install FFmpeg and ensure ffmpeg and ffprobe are on PATH.")
 
+    use_elevenlabs = bool(os.environ.get("ELEVENLABS_API_KEY", "").strip())
+    if not use_elevenlabs and not shutil.which("espeak-ng"):
+        raise SystemExit("Install eSpeak NG for offline narration or set ELEVENLABS_API_KEY.")
+
     logging.basicConfig(level=logging.INFO)
+    LOGGER.info("Using %s narration", "ElevenLabs" if use_elevenlabs else "offline eSpeak NG")
     UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
     REELS_FOLDER.mkdir(parents=True, exist_ok=True)
     while True:
